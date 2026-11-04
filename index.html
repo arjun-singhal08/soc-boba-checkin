@@ -1,0 +1,80 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoC Study Break Check-In</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen p-4 font-sans">
+<div class="max-w-md mx-auto space-y-4">
+  <header class="bg-slate-800 border border-slate-700 rounded-2xl p-4 flex justify-between items-center">
+    <div><p class="text-xs text-amber-400 font-bold">COM1 FOYER • 7–9 PM</p><h1 class="text-xl font-extrabold">🧋 SoC Study Break</h1></div>
+    <button onclick="document.getElementById('admin').classList.toggle('hidden')" class="text-xs bg-slate-700 px-3 py-1.5 rounded-lg">Organiser View</button>
+  </header>
+  <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5">
+    <div class="flex justify-between items-center"><span class="text-sm text-slate-300">Cups Remaining</span><span id="badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">OPEN</span></div>
+    <div class="flex items-baseline gap-2 mt-1"><span id="rem" class="text-5xl font-black text-amber-400">150</span><span class="text-slate-400 text-sm">/ 150 (<span id="claimed">0</span> claimed)</span></div>
+    <div class="w-full bg-slate-700 h-2.5 rounded-full mt-3 overflow-hidden"><div id="bar" class="bg-amber-400 h-full" style="width:0%"></div></div>
+    <div class="mt-3 flex justify-between text-xs text-slate-300"><span>🧋 Milk Tea: <b id="mt">0</b></span><span>🍵 Green Tea: <b id="gt">0</b></span><span>⏳ Waitlist: <b id="wl">0</b></span></div>
+  </div>
+  <form onsubmit="checkIn(event)" class="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-3">
+    <h2 class="font-bold">Door Check-In & Food Order RSVP</h2>
+    <input id="nid" required placeholder="NUSNET / Matric ID (e.g. E1234567)" class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 uppercase text-sm">
+    <div class="grid grid-cols-2 gap-2">
+      <select id="flv" class="px-3 py-3 rounded-xl bg-slate-900 border border-slate-600 text-sm"><option>Milk Tea</option><option>Green Tea</option></select>
+      <select id="sug" class="px-3 py-3 rounded-xl bg-slate-900 border border-slate-600 text-sm"><option>50% Sugar</option><option>30% Sugar</option><option>0% Sugar</option></select>
+    </div>
+    <button class="w-full py-3.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold">Check In & Claim Cup</button>
+    <p id="msg" class="text-xs text-center font-bold"></p>
+  </form>
+  <div id="pass" class="hidden bg-emerald-700 border-2 border-emerald-400 rounded-2xl p-4 text-center">
+    <p class="text-xs uppercase font-bold text-emerald-200">Show Pass at Counter</p>
+    <p id="pNum" class="text-3xl font-black my-1">#001</p><p id="pInfo" class="text-sm font-bold"></p><p id="clock" class="text-xs font-mono mt-2 text-emerald-200"></p>
+  </div>
+  <section id="admin" class="hidden bg-slate-800 border border-amber-400/40 rounded-2xl p-4 space-y-3">
+    <div class="flex justify-between items-center"><h3 class="text-sm font-bold text-amber-400">🛠️ Organiser Console</h3><div class="space-x-1"><button onclick="exportCSV()" class="text-xs bg-emerald-600 px-2.5 py-1 rounded">Export CSV</button><button onclick="if(confirm('Reset?')){recs=[];save();}" class="text-xs bg-red-600 px-2.5 py-1 rounded">Reset</button></div></div>
+    <input id="q" oninput="render()" placeholder="Search NUS ID..." class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-600 text-xs">
+    <ul id="list" class="divide-y divide-slate-700 max-h-48 overflow-auto text-xs"></ul>
+  </section>
+</div>
+<script>
+const CAP=150;let recs=JSON.parse(localStorage.getItem('boba26')||'[]');
+setInterval(()=>{const c=document.getElementById('clock');if(c)c.textContent='LIVE: '+new Date().toLocaleTimeString();},1000);
+function save(){localStorage.setItem('boba26',JSON.stringify(recs));render();}
+function checkIn(e){
+  e.preventDefault();
+  const id=document.getElementById('nid').value.trim().toUpperCase().split('@')[0];
+  const flv=document.getElementById('flv').value,sug=document.getElementById('sug').value,m=document.getElementById('msg');
+  if(!/^[A-Z0-9]{5,12}$/.test(id)){m.textContent='⚠️ Enter valid NUS ID (e.g. E1234567)';m.className='text-xs text-center font-bold text-red-400';return;}
+  const ex=recs.find(r=>r.id===id);
+  if(ex){m.textContent=`⚠️ ${id} already checked in (#${ex.num})!`;m.className='text-xs text-center font-bold text-amber-300';showPass(ex);return;}
+  const cl=recs.filter(r=>r.st==='CLAIMED').length;
+  const en={num:recs.length+1,id,flv,sug,st:cl<CAP?'CLAIMED':'WAITLIST',t:new Date().toLocaleTimeString()};
+  recs.unshift(en);document.getElementById('nid').value='';
+  m.textContent=en.st==='CLAIMED'?`✅ Checked in ${id} (#${en.num})!`:`⏳ 150 cap hit! Added ${id} to Waitlist (#${en.num}).`;
+  m.className='text-xs text-center font-bold text-emerald-400';showPass(en);save();
+}
+function showPass(r){
+  document.getElementById('pass').classList.remove('hidden');
+  document.getElementById('pNum').textContent=`${r.st} #${r.num}`;
+  document.getElementById('pInfo').textContent=`${r.id} • ${r.flv} (${r.sug}) • ${r.t}`;
+}
+function exportCSV(){
+  const csv=[['Num','NUS_ID','Flavor','Sugar','Status','Time'],...recs.map(r=>[r.num,r.id,r.flv,r.sug,r.st,r.t])].map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='boba-checkins.csv';a.click();
+}
+function render(){
+  const cl=recs.filter(r=>r.st==='CLAIMED').length,wl=recs.filter(r=>r.st==='WAITLIST').length,rem=Math.max(0,CAP-cl);
+  document.getElementById('rem').textContent=rem;document.getElementById('claimed').textContent=cl;
+  document.getElementById('mt').textContent=recs.filter(r=>r.flv==='Milk Tea').length;
+  document.getElementById('gt').textContent=recs.filter(r=>r.flv==='Green Tea').length;
+  document.getElementById('wl').textContent=wl;
+  document.getElementById('bar').style.width=`${Math.min(100,(cl/CAP)*100)}%`;
+  document.getElementById('badge').textContent=rem>0?'OPEN':'150 CAP REACHED (WAITLIST)';
+  const q=(document.getElementById('q').value||'').toUpperCase();
+  document.getElementById('list').innerHTML=recs.filter(r=>r.id.includes(q)).map(r=>`<li class="py-1.5 flex justify-between"><span><b>#${r.num} ${r.id}</b> (${r.flv}, ${r.sug})</span><span class="text-emerald-400">${r.st} • ${r.t}</span></li>`).join('');
+}
+render();
+</script>
+</body>
+</html>

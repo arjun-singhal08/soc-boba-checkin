@@ -59,9 +59,16 @@ function showPass(r){
   document.getElementById('pNum').textContent=`${r.st} #${r.num}`;
   document.getElementById('pInfo').textContent=`${r.id} • ${r.flv} (${r.sug}) • ${r.t}`;
 }
+function csvCell(val){
+  let s=String(val??'').replace(/[\r\n]+/g,' ');
+  if(/^[=+\-@\t\r]/.test(s))s="'"+s;
+  return '"'+s.replace(/"/g,'""')+'"';
+}
 function exportCSV(){
-  const csv=[['Num','NUS_ID','Flavor','Sugar','Status','Time'],...recs.map(r=>[r.num,r.id,r.flv,r.sug,r.st,r.t])].map(r=>r.join(',')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='boba-checkins.csv';a.click();
+  const rows=[['Num','NUS_ID','Flavor','Sugar','Status','Time'],...recs.map(r=>[r.num,r.id,r.flv,r.sug,r.st,r.t])];
+  const csv=rows.map(r=>r.map(csvCell).join(',')).join('\n');
+  const a=document.createElement('a');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.href=url;a.download='boba-checkins.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function render(){
   const cl=recs.filter(r=>r.st==='CLAIMED').length,wl=recs.filter(r=>r.st==='WAITLIST').length,rem=Math.max(0,CAP-cl);
@@ -72,7 +79,16 @@ function render(){
   document.getElementById('bar').style.width=`${Math.min(100,(cl/CAP)*100)}%`;
   document.getElementById('badge').textContent=rem>0?'OPEN':'150 CAP REACHED (WAITLIST)';
   const q=(document.getElementById('q').value||'').toUpperCase();
-  document.getElementById('list').innerHTML=recs.filter(r=>r.id.includes(q)).map(r=>`<li class="py-1.5 flex justify-between"><span><b>#${r.num} ${r.id}</b> (${r.flv}, ${r.sug})</span><span class="text-emerald-400">${r.st} • ${r.t}</span></li>`).join('');
+  const listEl=document.getElementById('list');
+  listEl.replaceChildren();
+  recs.filter(r=>String(r.id||'').includes(q)).forEach(r=>{
+    const li=document.createElement('li');li.className='py-1.5 flex justify-between';
+    const left=document.createElement('span');
+    const b=document.createElement('b');b.textContent=`#${r.num} ${r.id}`;
+    left.appendChild(b);left.appendChild(document.createTextNode(` (${r.flv}, ${r.sug})`));
+    const right=document.createElement('span');right.className='text-emerald-400';right.textContent=`${r.st} • ${r.t}`;
+    li.appendChild(left);li.appendChild(right);listEl.appendChild(li);
+  });
 }
 render();
 </script>
